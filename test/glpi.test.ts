@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { GlpiClient } from '../src/clients/glpi.js';
+import { GlpiClient, parseGlpiDateTime, reservationsToIntervals } from '../src/clients/glpi.js';
+import { findFirstFreeSlot } from '../src/slot-finder.js';
 import type { AppConfig } from '../src/config.js';
 
 const config: AppConfig = {
@@ -100,5 +101,81 @@ describe('GlpiClient', () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+});
+
+describe('parseGlpiDateTime / reservationsToIntervals', () => {
+  it('parses GLPI space-separated datetimes', () => {
+    const parsed = parseGlpiDateTime('2026-08-18 20:00:00');
+    expect(parsed).not.toBeNull();
+    expect(parsed?.getFullYear()).toBe(2026);
+    expect(parsed?.getMonth()).toBe(7);
+    expect(parsed?.getDate()).toBe(18);
+    expect(parsed?.getHours()).toBe(20);
+  });
+
+  it('returns null for empty, null-like, and MySQL zero dates', () => {
+    expect(parseGlpiDateTime(null)).toBeNull();
+    expect(parseGlpiDateTime(undefined)).toBeNull();
+    expect(parseGlpiDateTime('')).toBeNull();
+    expect(parseGlpiDateTime('null')).toBeNull();
+    expect(parseGlpiDateTime('undefined')).toBeNull();
+    expect(parseGlpiDateTime('0000-00-00 00:00:00')).toBeNull();
+  });
+
+  it('skips unparseable GLPI rows instead of producing Invalid Date', () => {
+    const intervals = reservationsToIntervals([
+      {
+        id: 1,
+        reservationitems_id: 1,
+        begin: '2026-08-18 20:00:00',
+        end: '2026-08-18 23:59:00',
+        comment: 'ok',
+        users_id: 1,
+      },
+      {
+        id: 2,
+        reservationitems_id: 1,
+        begin: String(null),
+        end: String(undefined),
+        comment: 'broken',
+        users_id: 1,
+      },
+      {
+        id: 3,
+        reservationitems_id: 1,
+        begin: '2026-08-19 08:00:00',
+        end: '2026-08-19 08:00:00',
+        comment: 'zero-length',
+        users_id: 1,
+      },
+    ]);
+    expect(intervals).toHaveLength(1);
+    expect(intervals[0].start.getHours()).toBe(20);
+    expect(() => findFirstFreeSlot(intervals, 60 * 60 * 1000, new Date('2026-08-18T00:00:00'))).not.toThrow();
+  });
+
+  it('skips inverted GLPI intervals (end before start)', () => {
+    const intervals = reservationsToIntervals([
+      {
+        id: 6473,
+        reservationitems_id: 6,
+        begin: '2026-07-20 09:00:00',
+        end: '2026-07-16 13:16:33',
+        comment: 'inverted',
+        users_id: 1,
+      },
+      {
+        id: 10,
+        reservationitems_id: 6,
+        begin: '2026-08-19 10:00:00',
+        end: '2026-08-19 12:00:00',
+        comment: 'ok',
+        users_id: 1,
+      },
+    ]);
+    expect(intervals).toHaveLength(1);
+    expect(intervals[0].start.getHours()).toBe(10);
+    expect(() => findFirstFreeSlot(intervals, 60 * 60 * 1000, new Date('2026-08-19T00:00:00'))).not.toThrow();
   });
 });

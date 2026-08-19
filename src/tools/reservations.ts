@@ -2,13 +2,9 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import type { ToolContext } from '../context.js';
-import {
-  findFirstFreeSlot,
-  hasConflict,
-  type TimeInterval,
-} from '../slot-finder.js';
+import { toGlpiDateTime, reservationsToIntervals } from '../clients/glpi.js';
+import { findFirstFreeSlot, hasConflict } from '../slot-finder.js';
 import { itemMatchesRequirements, matchedCapabilities, type ClusterRequirements } from '../matching.js';
-import { toGlpiDateTime, type GlpiReservation } from '../clients/glpi.js';
 import { errorResult, jsonResult } from './results.js';
 
 const requirementsSchema = z
@@ -20,13 +16,6 @@ const requirementsSchema = z
     gpu: z.boolean().optional(),
   })
   .optional();
-
-function reservationsToIntervals(reservations: GlpiReservation[]): TimeInterval[] {
-  return reservations.map((reservation) => ({
-    start: new Date(reservation.begin.replace(' ', 'T')),
-    end: new Date(reservation.end.replace(' ', 'T')),
-  }));
-}
 
 async function availabilityForItem(
   ctx: ToolContext,
@@ -132,24 +121,29 @@ export function registerReservationTools(server: McpServer, ctx: ToolContext): v
         const candidates = items.filter((item) => itemMatchesRequirements(item, requirements));
         const ranked = [];
         for (const item of candidates) {
-          const availability = await availabilityForItem(
-            ctx,
-            item.reservationItemId,
-            durationMinutes,
-            earliestStart,
-          );
-          if (!availability.firstAvailableSlot) {
+          try {
+            const availability = await availabilityForItem(
+              ctx,
+              item.reservationItemId,
+              durationMinutes,
+              earliestStart,
+            );
+            if (!availability.firstAvailableSlot) {
+              continue;
+            }
+            ranked.push({
+              reservation_item_id: item.reservationItemId,
+              item_id: item.itemId,
+              name: item.name,
+              comment: item.comment,
+              matched_capabilities: matchedCapabilities(item, requirements),
+              start: availability.firstAvailableSlot.start,
+              end: availability.firstAvailableSlot.end,
+            });
+          } catch {
+            // One cluster with unreadable reservations must not fail the whole ranking.
             continue;
           }
-          ranked.push({
-            reservation_item_id: item.reservationItemId,
-            item_id: item.itemId,
-            name: item.name,
-            comment: item.comment,
-            matched_capabilities: matchedCapabilities(item, requirements),
-            start: availability.firstAvailableSlot.start,
-            end: availability.firstAvailableSlot.end,
-          });
         }
         ranked.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
         return jsonResult({

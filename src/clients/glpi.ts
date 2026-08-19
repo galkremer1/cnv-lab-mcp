@@ -259,3 +259,41 @@ export function toGlpiDateTime(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
+
+/**
+ * Parse a GLPI datetime (`YYYY-MM-DD HH:mm:ss`), ISO-8601, or Date.
+ * Returns null for empty/null/MySQL zero-dates instead of Invalid Date.
+ */
+export function parseGlpiDateTime(value: unknown): Date | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+  if (value == null) {
+    return null;
+  }
+  const raw = String(value).trim();
+  if (!raw || raw === 'null' || raw === 'undefined' || raw.startsWith('0000-00-00')) {
+    return null;
+  }
+  const glpi = raw.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)/);
+  if (glpi) {
+    const time = glpi[2].length === 5 ? `${glpi[2]}:00` : glpi[2];
+    const parsed = new Date(`${glpi[1]}T${time}`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function reservationsToIntervals(
+  reservations: GlpiReservation[],
+): Array<{ start: Date; end: Date }> {
+  return reservations.flatMap((reservation) => {
+    const start = parseGlpiDateTime(reservation.begin);
+    const end = parseGlpiDateTime(reservation.end);
+    if (!start || !end || end.getTime() <= start.getTime()) {
+      return [];
+    }
+    return [{ start, end }];
+  });
+}

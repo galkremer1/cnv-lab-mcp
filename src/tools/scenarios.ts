@@ -6,7 +6,7 @@ import { getScenario, loadCatalog } from '../scenarios/loader.js';
 import { applyTemplate, type Scenario } from '../scenarios/types.js';
 import { itemMatchesRequirements, matchedCapabilities, type ClusterRequirements } from '../matching.js';
 import { findFirstFreeSlot } from '../slot-finder.js';
-import { toGlpiDateTime } from '../clients/glpi.js';
+import { reservationsToIntervals, toGlpiDateTime } from '../clients/glpi.js';
 import { secondsUntil } from '../clients/jenkins.js';
 import { errorResult, jsonResult } from './results.js';
 
@@ -67,43 +67,46 @@ async function buildPlan(
       (item) => itemMatchesRequirements(item, requirements) && !claimed.has(item.reservationItemId),
     );
     const minutes = durationMinutes ?? role.durationMinutesDefault;
-    let selected: PlannedRole | undefined;
+    const options: PlannedRole[] = [];
     for (const item of items) {
-      const reservations = await ctx.glpi.listReservations(item.reservationItemId);
-      const intervals = reservations.map((reservation) => ({
-        start: new Date(reservation.begin.replace(' ', 'T')),
-        end: new Date(reservation.end.replace(' ', 'T')),
-      }));
-      const slot = findFirstFreeSlot(intervals, minutes * 60 * 1000, earliestStart);
-      if (!slot) {
+      try {
+        const reservations = await ctx.glpi.listReservations(item.reservationItemId);
+        const intervals = reservationsToIntervals(reservations);
+        const slot = findFirstFreeSlot(intervals, minutes * 60 * 1000, earliestStart);
+        if (!slot) {
+          continue;
+        }
+        const job = applyTemplate(role.jenkinsJob, vars);
+        const parameters: Record<string, string | boolean | number> = {
+          ...role.jenkinsParameters,
+          CLUSTER_NAME: item.name,
+        };
+        if (overrides?.iib) {
+          parameters.IIB_IMAGE = overrides.iib;
+        }
+        options.push({
+          role: role.role,
+          reservation_item_id: item.reservationItemId,
+          item_name: item.name,
+          matched_capabilities: matchedCapabilities(item, requirements),
+          start: slot.start.toISOString(),
+          end: slot.end.toISOString(),
+          jenkins_job: job,
+          jenkins_parameters: parameters,
+        });
+      } catch {
+        // One cluster with unreadable reservations must not fail planning for the rest.
         continue;
       }
-      const job = applyTemplate(role.jenkinsJob, vars);
-      const parameters: Record<string, string | boolean | number> = {
-        ...role.jenkinsParameters,
-        CLUSTER_NAME: item.name,
-      };
-      if (overrides?.iib) {
-        parameters.IIB_IMAGE = overrides.iib;
-      }
-      selected = {
-        role: role.role,
-        reservation_item_id: item.reservationItemId,
-        item_name: item.name,
-        matched_capabilities: matchedCapabilities(item, requirements),
-        start: slot.start.toISOString(),
-        end: slot.end.toISOString(),
-        jenkins_job: job,
-        jenkins_parameters: parameters,
-      };
-      claimed.add(item.reservationItemId);
-      break;
     }
+    options.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+    const selected = options[0];
     if (!selected) {
       throw new Error(
         `No available cluster found for scenario role "${role.role}" with the given requirements/duration`,
       );
     }
+    claimed.add(selected.reservation_item_id);
     roles.push(selected);
   }
 
