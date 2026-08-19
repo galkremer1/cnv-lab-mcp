@@ -6,14 +6,6 @@ MCP server for reserving lab hardware in GLPI, triggering CNV cluster deployment
 
 [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=cnv-lab-mcp&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImdpdGh1YjpnYWxrcmVtZXIxL2Nudi1sYWItbWNwIl0sImVudiI6eyJHTFBJX0JBU0VfVVJMIjoiIiwiR0xQSV9VU0VSX1RPS0VOIjoiIiwiSkVOS0lOU19CQVNFX1VSTCI6IiIsIkpFTktJTlNfVVNFUiI6IiIsIkpFTktJTlNfQVBJX1RPS0VOIjoiIn19)
 
-The button goes through `https://cursor.com/en/install-mcp`, which GitHub allows, then redirects into Cursor. Raw `cursor://` links are stripped from GitHub READMEs (the badge would just open the SVG). The `config` query parameter is base64, not encrypted — **never put real tokens in the link**. After install, open **Cursor Settings → MCP**, edit `cnv-lab-mcp`, and fill in your own env values (or use `${env:VAR_NAME}` interpolation).
-
-Regenerate the badge if required env vars change:
-
-```bash
-npm run generate-install-link
-```
-
 ## Prerequisites
 
 - Node.js >= 20
