@@ -120,6 +120,7 @@ Manual smoke test against real instances (not run in CI):
 
 ```bash
 npx tsx scripts/smoke.ts
+SMOKE_JOB=deploy-ocp-bare-metal-cluster-with-abi-cnv-5.0 SMOKE_CLUSTER=example-cluster npx tsx scripts/smoke.ts
 ```
 
 ## Security
