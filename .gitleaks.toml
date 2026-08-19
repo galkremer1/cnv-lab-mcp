@@ -1,0 +1,12 @@
+title = "cnv-lab-mcp"
+[allowlist]
+description = "Placeholder values in examples and tests"
+paths = [
+  '''\.env\.example$''',
+  '''test/.*''',
+]
+regexes = [
+  '''glpi-user-token-placeholder''',
+  '''jenkins-api-token-placeholder''',
+  '''PLACEHOLDER_KUBEADMIN_PASSWORD''',
+]

@@ -1,0 +1,59 @@
+{
+  "name": "cnv-lab-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for reserving lab hardware in GLPI, triggering CNV cluster deployments in Jenkins, and importing ACM spoke clusters",
+  "type": "module",
+  "bin": {
+    "cnv-lab-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc && mkdir -p dist/scenarios && cp src/scenarios/catalog.json dist/scenarios/catalog.json",
+    "prepare": "npm run build",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src test scripts",
+    "typecheck": "tsc --noEmit",
+    "generate-install-link": "node scripts/generate-install-link.js",
+    "smoke": "tsx scripts/smoke.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/galkremer1/cnv-lab-mcp.git"
+  },
+  "keywords": [
+    "mcp",
+    "glpi",
+    "jenkins",
+    "kubevirt",
+    "cnv",
+    "openshift"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@kubernetes/client-node": "^1.4.0",
+    "@modelcontextprotocol/sdk": "^1.25.1",
+    "js-yaml": "^4.1.0",
+    "jszip": "^3.10.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^24.5.2",
+    "eslint": "^9.39.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.46.2",
+    "vitest": "^3.2.4"
+  }
+}

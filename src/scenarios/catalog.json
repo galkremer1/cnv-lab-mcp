@@ -1,0 +1,77 @@
+[
+  {
+    "id": "basic-bm-cnv",
+    "name": "Basic bare-metal CNV cluster",
+    "description": "Single bare-metal cluster with OCP + CNV, matching the guide's Basic Cluster Deployment path.",
+    "clusterRoles": [
+      {
+        "role": "cluster",
+        "requirements": {},
+        "durationMinutesDefault": 240,
+        "jenkinsJob": "deploy-ocp-bare-metal-cluster-with-abi-cnv-{{version}}",
+        "jenkinsParameters": {
+          "DEPLOY_OCP": true,
+          "DEPLOY_CNV": true,
+          "DEPLOY_OCS": true,
+          "DEPLOY_ACM": false
+        }
+      }
+    ],
+    "postSteps": [],
+    "overridable": ["version", "iib", "durationMinutes", "requirements"]
+  },
+  {
+    "id": "acm-hub-and-spoke",
+    "name": "ACM hub and spoke",
+    "description": "Reserve and deploy a hub (OCP + CNV + ACM) and a spoke (OCP + CNV, no ACM), then import the spoke into the hub.",
+    "clusterRoles": [
+      {
+        "role": "hub",
+        "requirements": {},
+        "durationMinutesDefault": 360,
+        "jenkinsJob": "deploy-ocp-bare-metal-cluster-with-abi-cnv-{{version}}",
+        "jenkinsParameters": {
+          "DEPLOY_OCP": true,
+          "DEPLOY_CNV": true,
+          "DEPLOY_OCS": true,
+          "DEPLOY_ACM": true
+        }
+      },
+      {
+        "role": "spoke",
+        "requirements": {},
+        "durationMinutesDefault": 360,
+        "jenkinsJob": "deploy-ocp-bare-metal-cluster-with-abi-cnv-{{version}}",
+        "jenkinsParameters": {
+          "DEPLOY_OCP": true,
+          "DEPLOY_CNV": true,
+          "DEPLOY_OCS": true,
+          "DEPLOY_ACM": false
+        }
+      }
+    ],
+    "postSteps": ["import_spoke_cluster"],
+    "overridable": ["version", "iib", "durationMinutes", "requirements"]
+  },
+  {
+    "id": "sriov-cnv-cluster",
+    "name": "SR-IOV CNV cluster",
+    "description": "Bare-metal CNV cluster whose hardware comment mentions SR-IOV.",
+    "clusterRoles": [
+      {
+        "role": "cluster",
+        "requirements": { "text": "SR-IOV", "sriov": true },
+        "durationMinutesDefault": 240,
+        "jenkinsJob": "deploy-ocp-bare-metal-cluster-with-abi-cnv-{{version}}",
+        "jenkinsParameters": {
+          "DEPLOY_OCP": true,
+          "DEPLOY_CNV": true,
+          "DEPLOY_OCS": true,
+          "DEPLOY_SRIOV": true
+        }
+      }
+    ],
+    "postSteps": [],
+    "overridable": ["version", "iib", "durationMinutes", "requirements"]
+  }
+]
