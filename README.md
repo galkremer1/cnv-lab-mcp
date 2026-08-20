@@ -1,3 +1,4 @@
+[![M8ven Score](https://m8ven.ai/badge/mcp/galkremer1-cnv-lab-mcp-6vag9f)](https://m8ven.ai/mcp/galkremer1-cnv-lab-mcp-6vag9f)
 # cnv-lab-mcp
 
 MCP server for reserving lab hardware in GLPI, triggering CNV cluster deployments in Jenkins, and importing ACM spoke clusters. No instance URLs, hardware names, or tokens are hardcoded — everything comes from tool arguments or environment variables.
