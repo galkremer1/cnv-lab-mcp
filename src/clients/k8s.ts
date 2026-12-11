@@ -56,6 +56,53 @@ export async function applyManifests(kubeconfig: string, manifest: string): Prom
   return applied;
 }
 
+type KlusterletDoc = {
+  kind?: string;
+  spec?: {
+    registrationConfiguration?: {
+      bootstrapKubeConfigs?: { type?: string; [key: string]: unknown };
+      registrationDriver?: { authType?: string; [key: string]: unknown };
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+/**
+ * ACM hubs (seen on 5.0.1) emit Klusterlet CRs with empty
+ * `bootstrapKubeConfigs: {}` / `registrationDriver: {}`, but the Klusterlet
+ * CRD requires `type` and `authType`. Fill the CSR defaults when missing so
+ * spoke import applies cleanly.
+ */
+export function normalizeImportYaml(importYaml: string): string {
+  const docs = yaml.loadAll(importYaml) as Array<KlusterletDoc | null>;
+  let changed = false;
+  for (const doc of docs) {
+    if (!doc || doc.kind !== 'Klusterlet') {
+      continue;
+    }
+    const registration = (doc.spec ??= {}).registrationConfiguration ??= {};
+    const bootstrap = (registration.bootstrapKubeConfigs ??= {});
+    if (!bootstrap.type) {
+      bootstrap.type = 'None';
+      changed = true;
+    }
+    const driver = (registration.registrationDriver ??= {});
+    if (!driver.authType) {
+      driver.authType = 'csr';
+      changed = true;
+    }
+  }
+  if (!changed) {
+    return importYaml;
+  }
+  return docs
+    .filter((doc): doc is KlusterletDoc => doc != null)
+    .map((doc) => yaml.dump(doc, { lineWidth: -1, noRefs: true }))
+    .join('---\n');
+}
+
 function managedClusterManifest(clusterName: string): string {
   return `apiVersion: cluster.open-cluster-management.io/v1
 kind: ManagedCluster
@@ -161,9 +208,10 @@ export async function importSpokeCluster(options: {
     ...(await applyManifests(options.hubKubeconfig, addonConfigManifest(options.clusterName))),
   ];
   const secret = await waitForImportSecret(options.hubKubeconfig, options.clusterName, timeoutMs);
+  const importYaml = normalizeImportYaml(secret.importYaml);
   const appliedOnSpoke = [
     ...(await applyManifests(options.spokeKubeconfig, secret.crdsYaml)),
-    ...(await applyManifests(options.spokeKubeconfig, secret.importYaml)),
+    ...(await applyManifests(options.spokeKubeconfig, importYaml)),
   ];
 
   const deadline = Date.now() + timeoutMs;
